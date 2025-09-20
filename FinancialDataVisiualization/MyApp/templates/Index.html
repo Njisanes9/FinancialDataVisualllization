@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Financial Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial; margin: 0; margin: 0;}
+        .container{max-width: 900px; margin: auto; padding: 20px;}
+        table { border-collapse: collapse; width: 75%; margin-top: 20px;}
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left;}
+        #chart-container { width: 75%; margin-top: 20px;}
+        h1{text-align: center;}
+        input, button{padding: 10px; margin: 15px;border-radius: 25px; width: 40%;}
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Financial Dashboard</h1>
+
+        <form id="uploadForm" enctype="multipart/form-data">
+            
+            <input type="file" name="file" accept=".xlsx" required>
+            <input type="text" id="userName" placeholder="User Name" required>
+            <input type="number" id="year" placeholder="Year" required>
+            <button type="submit">Upload</button>
+        </form>
+
+        <h2 id="selectedUser"></h2>
+        <h3 id="selectedYear"></h3>
+
+        <table id="recordsTable">
+            <thead><tr><th>Month</th><th>Amount</th></tr></thead>
+            <tbody></tbody>
+        </table>
+
+        <div id="chart-container">
+            <canvas id="chart"></canvas>
+        </div>
+
+    </div>
+
+
+    
+    <script>
+    const form = document.getElementById('uploadForm');
+    const tableBody = document.querySelector('#recordsTable tbody');
+    const chartCtx = document.getElementById('chart').getContext('2d');
+    let chart;
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = form.file.files[0];
+        const userName = document.getElementById('userName').value;
+        const year = document.getElementById('year').value;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('name', userName);
+
+        try {
+            // Fixing the URL to match the Django pattern
+            const res = await fetch(`/api/MyApp/upload/${encodeURIComponent(userName)}/${year}/`, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!res.ok) {
+                throw new Error('Failed to upload file');
+            }
+
+            // After successful upload, load the data
+            await loadData(userName, year);
+        } catch (error) {
+            console.error('Upload failed:', error);
+        }
+    });
+
+    async function loadData(userName, year) {
+        try {
+            const res = await fetch(`/api/MyApp/${encodeURIComponent(userName)}/${year}/`);
+            if (!res.ok) {
+                throw new Error('Failed to load data');
+            }
+
+            const data = await res.json();
+            console.log(data);  // Log the data to inspect its structure
+
+            document.getElementById('selectedUser').textContent = `User: ${userName}`;
+            document.getElementById('selectedYear').textContent = `Year: ${year}`;
+            
+            // Clear the table
+            tableBody.innerHTML = '';
+            data.forEach(r => {
+                tableBody.innerHTML += `<tr><td>${r.month}</td><td>${r.amount}</td></tr>`;
+            });
+
+            const labels = data.map(r => r.month);
+            const values = data.map(r => r.amount);
+
+            if (chart) chart.destroy();
+            chart = new Chart(chartCtx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Amount',
+                        data: values,
+                        backgroundColor: 'rgba(54, 162, 235, 0.5)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        } catch (error) {
+            console.error('Data load failed:', error);
+        }
+    }
+    </script>
+
+</body>
+</html>
